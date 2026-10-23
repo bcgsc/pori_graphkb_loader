@@ -181,25 +181,24 @@ const getDataAndApplyFixes = (dirpath) => {
     for (const type of ['actionable', 'annotated']) {
         for (const [i, r] of data[type].entries()) {
             // Preserving original data and tracking fixes
-            data[type][i]._original = JSON.parse(JSON.stringify(data[type][i]));
-            data[type][i]._comments = '';
+            r._original = JSON.parse(JSON.stringify(r));
+            r._comments = '';
 
             // GENES
             // Negative entrezGeneId other than -2 (other biomarkers); e.g. -1029 (in v7.2)
             if (r.entrezGeneId < 0 && r.entrezGeneId !== -2) {
                 const fix = Math.abs(r.entrezGeneId);
                 const msg = `Fixed malformed negative entrezGeneId (${r.entrezGeneId} to ${fix}).`;
-                data[type][i].entrezGeneId = fix;
-                data[type][i]._comments += `${msg}\n`;
+                r.entrezGeneId = fix;
+                r._comments += `${msg}\n`;
                 logger.warn(msg);
             }
             // Gene with alias info in parenthesis; e.g. 'CDKN2A (p14)' (in v7.2)
-            // NECESSARY ??
             if (GENE_WITH_ALIAS_REGEX.exec(r.gene)) {
                 const fix = r.gene.match(GENE_WITH_ALIAS_REGEX)[1];
                 const msg = `Fixed malformed gene notation (${r.gene} to ${fix}).`;
-                data[type][i].gene = fix;
-                data[type][i]._comments += `${msg}\n`;
+                r.gene = fix;
+                r._comments += `${msg}\n`;
                 logger.warn(msg);
             }
 
@@ -218,11 +217,11 @@ const getDataAndApplyFixes = (dirpath) => {
 
                     if (r.variant !== fix) {
                         if (r.variant === r.proteinChange) {
-                            data[type][i].proteinChange = fix;
+                            r.proteinChange = fix;
                         }
                         const msg = `Fixed deprecated gene notation in fusion variant (${r.variant} to ${fix}).`;
-                        data[type][i].variant = fix;
-                        data[type][i]._comments += `${msg}\n`;
+                        r.variant = fix;
+                        r._comments += `${msg}\n`;
                         logger.warn(msg);
                     }
                 }
@@ -232,29 +231,29 @@ const getDataAndApplyFixes = (dirpath) => {
             // Discarded Alu element
             if (/^c\..*alu$/i.test(r.variant)) {
                 const msg = `Discarding variant (${r.variant}): Ambiguous Alu element.`;
-                data[type][i].variant = null;
-                data[type][i]._comments += `${msg}\n`;
+                r.variant = null;
+                r._comments += `${msg}\n`;
                 logger.warn(msg);
             }
             // Hardcoded discarded cases
             if (DISCARDED_VARIANT.has(r.variant)) {
                 const msg = `Discarding variant (${r.variant}): ${DISCARDED_VARIANT.get(r.variant)}.`;
-                data[type][i].variant = null;
-                data[type][i]._comments += `${msg}\n`;
+                r.variant = null;
+                r._comments += `${msg}\n`;
                 logger.warn(msg);
             }
             if (DISCARDED_PROTEIN_CHANGE.has(r.proteinChange)) {
                 const msg = `Discarding proteinChange (${r.proteinChange}): ${DISCARDED_PROTEIN_CHANGE.get(r.proteinChange)}.`;
-                data[type][i].proteinChange = null;
-                data[type][i]._comments += `${msg}\n`;
+                r.proteinChange = null;
+                r._comments += `${msg}\n`;
                 logger.warn(msg);
             }
             // Hardcoded proteinChange fixes
             if (HARDCODED_PROTEIN_CHANGE.has(r.proteinChange)) {
                 const fix = HARDCODED_PROTEIN_CHANGE.get(r.proteinChange);
                 const msg = `Fixed malformed proteinChange notation (${r.proteinChange} to ${fix}).`;
-                data[type][i].proteinChange = fix;
-                data[type][i]._comments += `${msg}\n`;
+                r.proteinChange = fix;
+                r._comments += `${msg}\n`;
                 logger.warn(msg);
             }
 
@@ -262,8 +261,8 @@ const getDataAndApplyFixes = (dirpath) => {
             if (HARDCODED_GRCH38ISOFORM.has(r.grch38Isoform)) {
                 const fix = HARDCODED_GRCH38ISOFORM.get(r.grch38Isoform);
                 const msg = `Updated grch38Isoform ${r.grch38Isoform} to ${fix}.`;
-                data[type][i].grch38Isoform = fix;
-                data[type][i]._comments += `${msg}\n`;
+                r.grch38Isoform = fix;
+                r._comments += `${msg}\n`;
                 logger.warn(msg);
             }
 
@@ -271,25 +270,25 @@ const getDataAndApplyFixes = (dirpath) => {
             if (HARDCODED_VARIANT.has(r.variant)) {
                 const fix = HARDCODED_VARIANT.get(r.variant);
                 const msg = `Fixed malformed variant notation (${r.variant} to ${fix}).`;
-                data[type][i].variant = fix;
-                data[type][i]._comments += `${msg}\n`;
+                r.variant = fix;
+                r._comments += `${msg}\n`;
                 logger.warn(msg);
             }
             // One specific case involving both variant and proteinChange props (v7.2)
             if (r.proteinChange === 'c465C>T' && r.variant === 'Single Nucleotide Polymorphism') {
                 const fix = 'c.465C>T';
                 const msg = `Fixed malformed notation (${r.proteinChange} to ${fix}), from proteinChange to variant.`;
-                data[type][i].proteinChange = null;
-                data[type][i].variant = fix; // from proteinChange, with edit
-                data[type][i]._comments += `${msg}\n`;
+                r.proteinChange = null;
+                r.variant = fix; // from proteinChange, with edit
+                r._comments += `${msg}\n`;
                 logger.warn(msg);
             }
             // Not supporting catalogue variant yet
             if (CATALOGUE_VARIANT.has(`${r.gene}-${r.variant}`.toLowerCase())) {
                 const msg = `Not supporting catalogue variant yet (${r.gene}-${r.variant}).`;
-                data[type][i].variant = null;
-                data[type][i].proteinChange = null;
-                data[type][i]._comments += `${msg}\n`;
+                r.variant = null;
+                r.proteinChange = null;
+                r._comments += `${msg}\n`;
                 logger.warn(msg);
             }
 
@@ -298,8 +297,8 @@ const getDataAndApplyFixes = (dirpath) => {
                 if (EXCLUSIONS_REGEX.exec(r[prop])) {
                     const [, category, exclusions] = r[prop].match(EXCLUSIONS_REGEX);
                     const msg = `Discarded exclusions '${exclusions}' on ${r.setting} ${r.gene} ${r[prop]} (${prop}).`;
-                    data[type][i][prop] = category;
-                    data[type][i]._comments += `${msg}\n`;
+                    r[prop] = category;
+                    r._comments += `${msg}\n`;
                     logger.warn(msg);
                 }
             }
@@ -309,28 +308,31 @@ const getDataAndApplyFixes = (dirpath) => {
             if (r.variant === 'Pathogenic Variants') {
                 const fix = 'Oncogenic Mutations';
                 // const msg = `Changing variant notation ${r.variant} to ${fix}.`;
-                data[type][i].variant = fix;
-                // data[type][i]._comments += `${msg}\n`; // temporarily disabling _comments logging for those cases
+                r.variant = fix;
+                // r._comments += `${msg}\n`; // temporarily disabling _comments logging for those cases
                 // logger.info(msg); // info!
             }
 
             // DISEASES
             if (type === 'actionable') {
                 // Silent fixes
-                data[type][i].cancerType = r.cancerType
+                r.cancerType = r.cancerType
                     .replace(/\s+/g, ' ') // removes extra whitespaces
                     .toLowerCase()
                     .trim();
 
                 // Hardcoded disease fixes
-                if (HARDCODED_DISEASE.has(data[type][i].cancerType)) {
-                    const fix = HARDCODED_DISEASE.get(data[type][i].cancerType);
+                if (HARDCODED_DISEASE.has(r.cancerType)) {
+                    const fix = HARDCODED_DISEASE.get(r.cancerType);
                     const msg = `Fixed disease notation from ${r.cancerType} to ${fix}.`;
-                    data[type][i].cancerType = fix;
-                    data[type][i]._comments += `${msg}\n`;
+                    r.cancerType = fix;
+                    r._comments += `${msg}\n`;
                     logger.warn(msg);
                 }
             }
+
+            // PRESERVING CHANGES
+            data[type][i] = r;
         }
     }
 
