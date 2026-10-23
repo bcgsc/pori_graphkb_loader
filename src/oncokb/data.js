@@ -20,8 +20,7 @@ const DISCARDED_PROTEIN_CHANGE = new Map([
     ['1_2772trunc', 'Positions seems incorrects; will fallback to the variant description instead'],
 ]);
 const DISCARDED_VARIANT = new Map([
-    ['Exon 20 in-frame insertions (excluding A763_Y764insFQEA)', 'Ambiguous insertion'],
-    ['c.651+30ins111', 'Ambiguous insertion'],
+    ['Exon 20 in-frame insertions (excluding A763_Y764insFQEA)', 'Notation not supported'],
 ]);
 const HARDCODED_DISEASE = new Map([
     [
@@ -70,7 +69,7 @@ const HARDCODED_DISEASE = new Map([
     ],
     [
         'pediatric-type diffuse high-grade glioma (excluding diffuse hemispheric glioma, h3 g34-mutant, infant-type hemispheric glioma, diffuse pediatric-type high-grade glioma, h3-wildtype and idh-wildtype)',
-        'diffuse high-grade glioma in childhood, h3-wildtype', // Needs revision
+        'pediatric-type diffuse high-grade glioma', // From OncoTree 2025_10_03. Needs revision
     ],
     [
         'primary dlbcl of the central nervous system',
@@ -100,6 +99,8 @@ const HARDCODED_PROTEIN_CHANGE = new Map([
     ['T574insTQLPYD', 'T574_575insTQLPYD'],
     ['T599insTT', 'T599_T600insTT'],
     ['T76insTLDT', 'T76_77insTLDT'],
+    // uncertainties on positions
+    ['762_823ins {excluding A763_Y764insFQEA}', '(762_822)_(763_823)ins {excluding A763_Y764insFQEA}'],
     // truncating frameshift:
     ['L1750Afs25', 'L1750Afs*25'],
     ['S318fsX300', 'S318fs*300'],
@@ -107,6 +108,7 @@ const HARDCODED_PROTEIN_CHANGE = new Map([
 const HARDCODED_VARIANT = new Map([
     ['HNRNPA2B1- NTRK3 Fusion', 'HNRNPA2B1-NTRK3 Fusion'], // extra whitespace
     ['exon 1-7 inversion', 'e.1_7inv'],
+    ['c.651+30ins111', 'c.651+30_651+31ins111'], // range
 ]);
 
 // FIXES REGEX
