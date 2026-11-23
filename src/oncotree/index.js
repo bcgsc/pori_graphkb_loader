@@ -171,7 +171,7 @@ class OncotreeAPI {
                                 const deprecated = recordsByCode[previousCode];
 
                                 if (!deprecated) {
-                                    if (previousCode !== 'mft') { // known issue; skipping mft as it predates first release
+                                    if (previousCode !== 'mft') { // skipping mft from oncotree legacy 1.1 (not considered)
                                         throw new Error(`Cannot deprecate. Previous Code (${previousCode}) not found`);
                                     }
                                 } if (deprecated && deprecated.deprecatedBy) {
