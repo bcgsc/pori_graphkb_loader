@@ -41,7 +41,7 @@ class OncotreeAPI {
         const versionMapping = {};
 
         for (const version of versions) {
-            if (/^oncotree_\d+_\d+_\d+$/.exec(version.api_identifier) || version.api_identifier === CURRENT_VERSION_ID) {
+            if (/^oncotree_\d+_\d+_\d+$/.exec(version.api_identifier)) {
                 versionMapping[version.release_date] = {
                     apiKey: version.api_identifier,
                     name: version.release_date,
@@ -51,7 +51,7 @@ class OncotreeAPI {
         const versionList = Array.from(Object.values(versionMapping), v => v.name).sort();
 
         for (let i = 1; i < versionList.length; i++) {
-            versionMapping[versionList[i]].previous = versionMapping[versionList[i - 1]];
+            versionMapping[versionList[i]].previous = versionMapping[versionList[i - 1]].name;
         }
         const result = Object.values(versionMapping).sort((v1, v2) => {
             if (v1.name < v2.name) {
@@ -99,7 +99,7 @@ class OncotreeAPI {
                     version.apiKey
                 }] (follows: ${
                     version.previous
-                        ? version.previous.name
+                        ? version.previous
                         : null
                 })`,
             );
