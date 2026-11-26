@@ -111,7 +111,7 @@ const groupingTerm = async (conn, { cancer, source, term }) => {
             target: 'Disease',
             upsert: true,
         });
-        logger.info(`Fetched/uploaded/updated grouping term ${term}`);
+        logger.info(`Fetched/uploaded/updated grouping term '${term}'`);
     } catch (err) {
         // If more than one term, then fetch/upload term sourced from GraphKB
         record = await conn.addRecord({
@@ -122,7 +122,7 @@ const groupingTerm = async (conn, { cancer, source, term }) => {
             existsOk: true,
             target: 'Disease',
         });
-        logger.info(`Fetched/uploaded grouping term ${term}`);
+        logger.info(`Fetched/uploaded grouping term '${term}'`);
     }
 
     // SubClassOf cancer
@@ -136,7 +136,7 @@ const groupingTerm = async (conn, { cancer, source, term }) => {
             existsOk: true,
             target: 'SubClassOf',
         });
-        logger.info('Linked grouping term to cancer');
+        logger.info('Linked grouping term to cancer (graphKB)');
     }
 
     return record;
@@ -162,6 +162,7 @@ const uploadLinks = async (conn, {
     graphkb,
     oncotree,
 }) => {
+    logger.info('Uploading SubClassOf edges to grouping terms...');
     const groupingEdges = new Set();
 
     // root tissue term
@@ -208,7 +209,7 @@ const uploadLinks = async (conn, {
                         target: 'SubClassOf',
                     });
                     groupingEdges.add(rid(newEdge));
-                    logger.info(`Linked ${result.out} to all ${group} tumors`);
+                    logger.debug(`Linked ${result.out} to all ${group} tumors`);
                 } catch (err) {
                     logger.warn(`Cannot link child term of ${r.sourceId} to all ${group} tumors (term from edge ${edgeRid})`);
                 }
@@ -248,11 +249,13 @@ const checkLinks = async (conn, {
     const diff = new Set([...edges].filter((edge) => !groupingEdges.has(edge))); // Node16
 
     if (diff.size > 0) {
-        logger.warn(`${diff} extra SubClassOf edges found:`);
+        logger.warn(`${diff} extra grouping SubClassOf edges found:`);
 
         for (const d of diff) {
             logger.warn(`- ${d}`);
         }
+    } else {
+        logger.info('No extra grouping SubClassOf edges found');
     }
 };
 
