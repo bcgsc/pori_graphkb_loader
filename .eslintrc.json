@@ -4,6 +4,10 @@
         "jest": true,
         "node": true
     },
+    "parserOptions": {
+        "ecmaVersion": 2021,
+        "sourceType": "commonjs"
+    },
     "extends": [
         "eslint:recommended",
         "airbnb",
