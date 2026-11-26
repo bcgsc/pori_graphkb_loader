@@ -87,6 +87,11 @@ const getRecords = async (version, url) => {
             method: 'GET',
             uri: `${url}/tumorTypes?version=${version}`,
         });
+        // sort for consistent ordering
+        records.sort((a, b) => (
+            a.level - b.level || a.code.localeCompare(b.code)
+        ));
+
         return records;
     } catch (err) {
         logger.error(`${version} records cannot be retreived`);
