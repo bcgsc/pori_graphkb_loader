@@ -77,6 +77,7 @@ const cancerTerm = async (conn, { source }) => {
                 source: rid(source),
             },
             existsOk: true,
+            fetchExisting: false,
             target: 'CrossReferenceOf',
         });
         logger.info('Linked cancer term to NCIt cancer term');
@@ -134,6 +135,7 @@ const groupingTerm = async (conn, { cancer, source, term }) => {
                 source: rid(source),
             },
             existsOk: true,
+            fetchExisting: false,
             target: 'SubClassOf',
         });
         logger.info('Linked grouping term to cancer (graphKB)');
