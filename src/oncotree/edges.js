@@ -274,7 +274,7 @@ const crossreferencing = async (conn, {
             filters: { name: ncitName },
             target: 'Source',
         });
-        logger.info('Adding DeprecatedBy edges...');
+        logger.info('Adding crossReferenceOf edges...');
     } catch (err) {
         logger.warn('cannot find ncit source. Will not be able to generate cross-reference links');
         return;
