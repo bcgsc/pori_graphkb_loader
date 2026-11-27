@@ -20,6 +20,21 @@ const NCI_XREF_OVERRIDES = new Map([
 
 
 /**
+ * Check if a Disease node needs one of its boolean prop to be set to true.
+ * Returns false is the prop is already true.
+ *
+ * @param {ApiConnection} conn the GraphKB API connection object
+ * @param {object} opt
+ * @param {string} [opt.prop='alias'] the property to check
+ * @param {string} opt.id the record id (RID)
+ * @returns {Promise<boolean>} true if the record should be updated, false otherwise
+ */
+const needUpdate = async (conn, { prop = 'alias', id }) => {
+    const { result } = await conn.request({ uri: `diseases/${id.replace('#', '')}` });
+    return !result[prop];
+};
+
+/**
  * Given a sorted array and a target, returns the index
  * of the last element not greater than the target.
  *
@@ -138,10 +153,13 @@ const aliasing = async (conn, {
             // flagging the node
             const aliasingVersion = versionsByCode[code][i - 1];
             const aliasingRecord = recordsByVersionAndCode[aliasingVersion][code];
-            await conn.updateRecord('Disease', aliasingRid, {
-                alias: true,
-                displayName: aliasingRecord.displayName, // needs preserving
-            });
+
+            if (await needUpdate(conn, { id: aliasingRid, prop: 'alias' })) { // KBDEV-1635
+                await conn.updateRecord('Disease', aliasingRid, {
+                    alias: true,
+                    displayName: aliasingRecord.displayName, // needs preserving
+                });
+            }
         }
     }
 };
@@ -219,14 +237,12 @@ const deprecating = async (conn, {
                 const deprecatedVersion = versionsByCode[deprecatedCode][deprecatedVersionIndex];
                 const deprecatedRecord = recordsByVersionAndCode[deprecatedVersion][deprecatedCode];
 
-                // console.log('###############');
-                // console.log(`code: ${code}`);
-                // console.log('###############');
-
-                await conn.updateRecord('Disease', deprecatedRid, {
-                    deprecated: true,
-                    displayName: deprecatedRecord.displayName, // needs preserving
-                });
+                if (await needUpdate(conn, { id: deprecatedRid, prop: 'deprecated' })) { // KBDEV-1635
+                    await conn.updateRecord('Disease', deprecatedRid, {
+                        deprecated: true,
+                        displayName: deprecatedRecord.displayName, // needs preserving
+                    });
+                }
             }
         }
     }
