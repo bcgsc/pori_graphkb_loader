@@ -322,7 +322,7 @@ const crossreferencing = async (conn, {
                     });
                     referencedRid = rid(record);
                 } catch (err) {
-                    ncitMissingRecords.add(xref.sourceId);
+                    ncitMissingRecords.add(xref);
                     logger.warn(err);
                     continue;
                 }
