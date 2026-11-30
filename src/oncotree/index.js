@@ -2,6 +2,8 @@
  * Module for Loading content from the oncotree web API
  * @module importer/oncotree
  */
+const { util: { displayOntology } } = require('@bcgsc-pori/graphkb-schema');
+
 const {
     aliasing,
     crossreferencing,
@@ -142,7 +144,10 @@ const getAllRecords = async (versions, url) => {
                 _crossreferencing: r.externalReferences.NCI?.map((x) => x.toLowerCase()) || [],
                 _deprecating: r.history.map((x) => x.toLowerCase()) || [],
                 _subclassing: r.parent.toLowerCase(),
-                displayName: `${r.name} [${r.code.toUpperCase()}]`, // fix some edges cases e.g. aCML, SpCC
+                displayName: displayOntology({
+                    name: r.name.toLowerCase(),
+                    sourceId: r.code.toLowerCase(),
+                }),
                 name: r.name.toLowerCase(),
                 sourceId: r.code.toLowerCase(),
                 sourceIdVersion: version.name,
