@@ -12,10 +12,48 @@ const { SOURCE_DEFN: { name: ncitName } } = require('../ncit');
  * Must be all lowercases.
  */
 const NCI_XREF_OVERRIDES = new Map([
+    // Specific tissues as cancer types
+    ['adrenal_gland', []],
+    ['ampulla_of_vater', []],
+    ['bladder', []],
+    ['blood', []],
+    ['bone', []],
+    ['bowel', []],
+    ['brain', []],
+    ['breast', []],
+    ['biliary_tract', []],
+    ['cervix', []],
+    ['eye', []],
+    ['head_neck', []],
+    ['kidney', []],
+    ['liver', []],
+    ['lymph', []],
+    ['lung', []],
+    ['myeloid', []],
+    ['other', []],
+    ['ovary', []],
+    ['pancreas', []],
+    ['penis', []],
+    ['peritoneum', []],
+    ['pleura', []],
+    ['pns', []],
+    ['prostate', []],
+    ['skin', []],
+    ['soft_tissue', []],
+    ['stomach', []],
+    ['testis', []],
+    ['thymus', []],
+    ['thyroid', []],
+    ['uterus', []],
+    ['vulva', []],
+    // KBDEV-1359/1370
+    ['mt', []], // omitting c9305
     // KBDEV-1606
     ['sbwdnet', []], // ommiting c9461
     ['cecc', []], // ommiting c6344.
     ['uccc', []], // ommiting c6344.
+    // Other.
+    ['hdcn', ['c9294']], // Histiocytic and Dendritic Cell Neoplasm
 ]);
 
 
