@@ -146,6 +146,57 @@ const groupingTerm = async (conn, { cancer, source, term }) => {
 };
 
 /**
+ * Links grouping terms to NCIt equivalent
+ *
+ * @param {ApiConnection} conn the api connection object
+ * @param {object} opt
+ * @param {object} opt.allLiquid the all liquid tumors term record
+ * @param {object} opt.allSolid the all solid tumors term record
+ * @param {object} opt.source the GraphKB source record
+ */
+const linkToNcitGroupingTerms = async (conn, { allLiquid, allSolid, source }) => {
+    const links = [
+        { groupingTerm: allLiquid, xRefSourceId: 'c116915' },
+        { groupingTerm: allSolid, xRefSourceId: 'c9292' },
+    ];
+
+    for (const l of links) {
+        let ncitTerm;
+
+        // NCIt grouping term
+        try {
+            ncitTerm = await conn.getUniqueRecordBy({
+                filters: {
+                    AND: [
+                        { source: { filters: { name: 'ncit' }, target: 'Source' } },
+                        { sourceId: l.xRefSourceId },
+                    ],
+                },
+                sort: orderPreferredOntologyTerms,
+                target: 'Disease',
+            });
+        } catch (err) {
+            logger.warn(`cannot find ${l.xRefSourceId} NCIt code. Make sure the NCIt loader has been run!`);
+        }
+
+        // CrossReferenceOf NCIt term
+        if (ncitTerm && l.groupingTerm) {
+            await conn.addRecord({
+                content: {
+                    in: rid(ncitTerm),
+                    out: rid(l.groupingTerm),
+                    source: rid(source),
+                },
+                existsOk: true,
+                fetchExisting: false,
+                target: 'CrossReferenceOf',
+            });
+            logger.info(`Linked grouping term ${l.groupingTerm.name} to ${l.xRefSourceId} NCIt code`);
+        }
+    }
+};
+
+/**
  * Uploads SubClassOf edges.
  *
  * Fetch oncotree tissue-specific terms, get terms directly connected to them
@@ -303,7 +354,14 @@ const grouping = async (conn, { source }) => {
     const allSolid = await groupingTerm(conn, { cancer, source: graphkb, term: 'all solid tumors' });
     const allLiquid = await groupingTerm(conn, { cancer, source: graphkb, term: 'all liquid tumors' });
 
-    // upload links to grouping terms
+    // link grouping terms to NCIt equivalent
+    await linkToNcitGroupingTerms(conn, {
+        allLiquid,
+        allSolid,
+        source: graphkb,
+    });
+
+    // upload oncotree links to grouping terms
     const groupingEdges = await uploadLinks(conn, {
         allLiquid,
         allSolid,
@@ -326,5 +384,6 @@ module.exports = {
     checkLinks,
     grouping,
     groupingTerm,
+    linkToNcitGroupingTerms,
     uploadLinks,
 };
