@@ -50,8 +50,7 @@ const NCI_XREF_OVERRIDES = new Map([
     ['mt', []], // omitting c9305
     // KBDEV-1606
     ['sbwdnet', []], // ommiting c9461
-    ['cecc', []], // ommiting c6344.
-    ['uccc', []], // ommiting c6344.
+    ['uccc', []], // ommiting c6344
     // Other.
     ['hdcn', ['c9294']], // Histiocytic and Dendritic Cell Neoplasm
 ]);
