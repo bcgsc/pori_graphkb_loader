@@ -1,5 +1,5 @@
 /* eslint-disable multiline-ternary */
-const { convertRecordToQueryFilters, rid } = require('../graphkb');
+const { convertRecordToQueryFilters, orderPreferredOntologyTerms, rid } = require('../graphkb');
 const { logger } = require('../logging');
 const sources = require('../sources');
 
@@ -62,6 +62,7 @@ const cancerTerm = async (conn, { source }) => {
                     { name: 'cancer' },
                 ],
             },
+            sort: orderPreferredOntologyTerms,
             target: 'Disease',
         });
     } catch (err) {
@@ -176,6 +177,7 @@ const uploadLinks = async (conn, {
             ],
         },
         neighbors: 2, // get whole in_SubClassOf.out records
+        sort: orderPreferredOntologyTerms,
         target: 'Disease',
     });
 
