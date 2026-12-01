@@ -193,8 +193,27 @@ const uploadLinks = async (conn, {
     // upload SubCLassOf edges to grouping terms
     for (const [group, records] of Object.entries(groups)) {
         for (const r of records) {
+            // 1. Linking specific tissue terms
+            try {
+                // Add SubClasssOf to all solid/liquid tumors
+                const newEdge = await conn.addRecord({
+                    content: {
+                        in: group === 'liquid' ? rid(allLiquid) : rid(allSolid),
+                        out: rid(r),
+                        source: rid(graphkb),
+                    },
+                    existsOk: true,
+                    target: 'SubClassOf',
+                });
+                groupingEdges.add(rid(newEdge));
+                logger.debug(`Linked ${r.sourceId} to all ${group} tumors`);
+            } catch (err) {
+                logger.warn(`Cannot link ${r.sourceId} to all ${group} tumors`);
+            }
+
             // Extract incomming SubClassOf edges from children (first-level disease terms)
             for (const edgeRid of r.in_SubClassOf) {
+                // 2. Linking child terms (1st gen. only)
                 try {
                     // We only have the edge RID, not the node RID to which it is comming from,
                     // so we need to first query that edge.
