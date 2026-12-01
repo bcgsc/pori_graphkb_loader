@@ -60,18 +60,6 @@ const getAllVersions = async (url) => {
         versions[i].previous = versions[i - 1].name; // no previous for 1st release (i=0)
     }
 
-    // KBDEV-1613
-    // TEMPORARY MESURE UNTIL KBDEV-1629 FIX
-    const skipping = '2025-10-03';
-    const index = versions.findIndex((obj) => obj.name === skipping);
-
-    if (index !== -1) {
-        versions.splice(index);
-        logger.warn('******************************************************************************');
-        logger.warn(`Skipping release ${skipping} and following ones. Temporary mesure (KBDEV-1629).`);
-        logger.warn('******************************************************************************');
-    }
-
     return versions;
 };
 
