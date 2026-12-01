@@ -346,7 +346,7 @@ const crossreferencing = async (conn, {
     if (ncitMissingRecords.size) {
         logger.warn(`Unable to retrieve ${ncitMissingRecords.size} ncit records for linking`);
     } else {
-        logger.info(`All ${ncitMissingRecords.size} ncit records has been successfully retreived for linking`);
+        logger.info('All ncit records has been successfully retreived for linking');
     }
 };
 
