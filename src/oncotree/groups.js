@@ -7,10 +7,18 @@ const sources = require('../sources');
 
 
 const LIQUID_TISSUES = [
-    'blood', // deprecated term, maintained in GraphKB
+    'blood', // deprecated term, but maintained in GraphKB
     'lymph',
     'myeloid',
 ];
+
+// grouping term exclusions (for OncoKB; KBDEV-1603)
+const EXCLUSIONS = {
+    liquid: [],
+    solid: [
+        ['all solid tumors (excluding colorectal cancer)', ['bowel', 'coadread']],
+    ],
+};
 
 
 /**
@@ -336,6 +344,93 @@ const checkLinks = async (conn, {
 };
 
 /**
+ * Upload grouping terms with exclusions (for OncoKB)
+ *
+ * @param {ApiConnection} conn the api connection object
+ * @param {object} opt
+ * @param {object} opt.allLiquid the all liquid tumors term record
+ * @param {object} opt.allSolid the all solid tumors term record
+ * @param {object} opt.cancer the cancer term record
+ * @param {object} [opt.exclusions=EXCLUSIONS]
+ * @param {Array} opt.exclusions.liquid exclusions on all liquid tumors
+ * @param {Array} opt.exclusions.solid exclusions on all solid tumors
+ * @param {object} opt.graphkb the graphkb source record
+ * @param {object} opt.oncotree the oncotree source record
+ */
+const uploadExclusions = async (conn, {
+    allLiquid,
+    allSolid,
+    cancer,
+    exclusions = EXCLUSIONS,
+    graphkb,
+    oncotree,
+}) => {
+    const exclusionsPerTerm = [
+        { exclusions: exclusions.liquid, groupingTerm: allLiquid },
+        { exclusions: exclusions.solid, groupingTerm: allSolid },
+    ];
+
+    for (const el of exclusionsPerTerm) {
+        const links = await conn.getRecords({
+            filters: {
+                AND: [
+                    { in: rid(el.groupingTerm) },
+                ],
+            },
+            target: 'SubClassOf',
+        });
+
+        for (const ex of el.exclusions) {
+            const exclusionTerm = ex[0];
+            const exclusionLinks = links.filter((x) => (
+                rid(x.out.source) === rid(oncotree)
+                && !ex[1].includes(x.out.sourceId)
+            ));
+
+            // creating the new excluding term
+            const newNode = await conn.addRecord({
+                content: {
+                    name: exclusionTerm,
+                    source: rid(graphkb),
+                    sourceId: exclusionTerm,
+                },
+                existsOk: true,
+                target: 'Disease',
+            });
+            logger.info(`Fetched/uploaded exclusion term '${exclusionTerm}'`);
+
+            // linking to cancer term
+            await conn.addRecord({
+                content: {
+                    in: rid(cancer),
+                    out: rid(newNode),
+                    source: rid(graphkb),
+                },
+                existsOk: true,
+                fetchExisting: false,
+                target: 'SubClassOf',
+            });
+            logger.info('Linked exclusion term to cancer (graphKB)');
+
+            // linking to OncoTree disease terms
+            for (const link of exclusionLinks) {
+                await conn.addRecord({
+                    content: {
+                        in: rid(newNode),
+                        out: rid(link.out),
+                        source: rid(graphkb),
+                    },
+                    existsOk: true,
+                    fetchExisting: false,
+                    target: 'SubClassOf',
+                });
+                logger.info(`Linked term ${link.out.sourceId} to exclusion term '${exclusionTerm}'`);
+            }
+        }
+    }
+};
+
+/**
  * Group each higher-level term from a specific tissue to either all solid or all liquid tumors,
  * given that the Oncotree ontology defines:
  * - a root 'tissue' term
@@ -378,14 +473,26 @@ const grouping = async (conn, { source }) => {
         groupingEdges,
         source,
     });
+
+    // upload terms with exclusions (for OncoKB)
+    await uploadExclusions(conn, {
+        allLiquid,
+        allSolid,
+        cancer,
+        graphkb,
+        oncotree: source,
+    });
 };
 
 
 module.exports = {
+    EXCLUSIONS,
+    LIQUID_TISSUES,
     cancerTerm,
     checkLinks,
     grouping,
     groupingTerm,
     linkToNcitGroupingTerms,
+    uploadExclusions,
     uploadLinks,
 };
