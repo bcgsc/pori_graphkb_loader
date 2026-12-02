@@ -20,7 +20,7 @@ const LIQUID_TISSUES = [
  * @param {ApiConnection} conn the api connection object
  * @param {object} opt
  * @param {object} opt.source the GraphKB source record
- * @returns {object} the cancer term record
+ * @returns {Promise<object>} the cancer term record
  */
 const cancerTerm = async (conn, { source }) => {
     let cancer,
@@ -96,7 +96,7 @@ const cancerTerm = async (conn, { source }) => {
  * @param {object} opt.cancer the cancer record
  * @param {object} opt.source the GraphKB source record
  * @param {string} opt.term the grouping term
- * @returns {object} the grouping term record
+ * @returns {Promise<object>} the grouping term record
  */
 const groupingTerm = async (conn, { cancer, source, term }) => {
     let record;
@@ -208,7 +208,7 @@ const linkToNcitGroupingTerms = async (conn, { allLiquid, allSolid, source }) =>
  * @param {object} opt.allSolid the all solid tumors term record
  * @param {object} opt.graphkb the GraphKB source record
  * @param {object} opt.oncotree the OncoTree source record
- * @returns {Set} the fetched/uploaded grouping edge's RIDs
+ * @returns {Promise<Set>} the fetched/uploaded grouping edge's RIDs
  */
 const uploadLinks = async (conn, {
     allLiquid,
@@ -300,7 +300,9 @@ const uploadLinks = async (conn, {
  *
  * @param {ApiConnection} conn the api connection object
  * @param {object} opt
- * @param {object} opt.groupingEdges ...
+ * @param {object} opt.allLiquid the all liquid tumors term record
+ * @param {object} opt.allSolid the all solid tumors term record
+ * @param {Set} opt.groupingEdges the fetched/uploaded grouping edge's RIDs
  * @param {object} opt.source the oncotree source record
  */
 const checkLinks = async (conn, {

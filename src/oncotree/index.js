@@ -27,7 +27,7 @@ const BASE_URL = 'http://oncotree.mskcc.org/api';
  * Fetch, format and sort OncoTree versions.
  *
  * @param {string} url the base url to use in connecting to oncotree
- * @returns {object[]} an array of version objects
+ * @returns {Promise<object[]>} an array of version objects
 */
 const getAllVersions = async (url) => {
     const versions = [];
@@ -68,7 +68,7 @@ const getAllVersions = async (url) => {
  *
  * @param {string} version the version apiKey
  * @param {string} url the base url to use in connecting to oncotreeskipping
- * @returns {object[]} an array of records
+ * @returns {Promise<object[]>} an array of records
  */
 const getRecords = async (version, url) => {
     try {
@@ -99,7 +99,7 @@ const getRecords = async (version, url) => {
  *
  * @param {object[]} versions an array of version objects
  * @param {string} url the base url to use in connecting to oncotree
- * @returns {object[]} recordsByVersionAndCode and versionsByCode
+ * @returns {Promise<object[]>} recordsByVersionAndCode and versionsByCode
  */
 const getAllRecords = async (versions, url) => {
     const recordsByVersionAndCode = {};
