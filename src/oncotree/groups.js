@@ -251,7 +251,7 @@ const uploadLinks = async (conn, {
         solid: tissues.filter((r) => !LIQUID_TISSUES.includes(r.sourceId)),
     };
 
-    // upload SubCLassOf edges to grouping terms
+    // upload SubClassOf edges to grouping terms
     for (const [group, records] of Object.entries(groups)) {
         for (const r of records) {
             // 1. Linking specific tissue terms
