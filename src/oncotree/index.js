@@ -2,308 +2,265 @@
  * Module for Loading content from the oncotree web API
  * @module importer/oncotree
  */
+const { util: { displayOntology } } = require('@bcgsc-pori/graphkb-schema');
 
-const { request } = require('../util');
-
-const { convertRecordToQueryFilters, orderPreferredOntologyTerms, rid } = require('../graphkb');
+const {
+    aliasing,
+    crossreferencing,
+    deprecating,
+    subclassing,
+} = require('./edges');
+const { grouping } = require('./groups');
+const { convertRecordToQueryFilters, rid } = require('../graphkb');
 const { logger } = require('../logging');
 const { SOURCE_DEFN: { name: ncitName } } = require('../ncit');
 const { oncotree: SOURCE_DEFN } = require('../sources');
+const { requestWithRetry } = require('../util');
+
+/** @typedef {import('../graphkb').ApiConnection} ApiConnection */
 
 
-const ONCOTREE_API = 'http://oncotree.mskcc.org/api';
-
-const CURRENT_VERSION_ID = 'oncotree_latest_stable';
+const BASE_URL = 'http://oncotree.mskcc.org/api';
 
 
-class OncotreeAPI {
-    constructor(baseurl) {
-        this.baseurl = baseurl;
-    }
+/**
+ * Fetch, format and sort OncoTree versions.
+ *
+ * @param {string} url the base url to use in connecting to oncotree
+ * @returns {Promise<object[]>} an array of version objects
+*/
+const getAllVersions = async (url) => {
+    const versions = [];
 
-    /**
-     * Retrieve version information from the oncotree api
-     */
-    async getVersions() {
-        const versions = await request({
-            json: true,
-            method: 'GET',
-            uri: `${this.baseurl}/versions`,
-        });
+    logger.info('Retrieving the oncotree metadata');
 
-        const versionMapping = {};
+    const versionRecords = await requestWithRetry({
+        json: true,
+        method: 'GET',
+        uri: `${url}/versions`,
+    });
 
-        for (const version of versions) {
-            if (/^oncotree_\d+_\d+_\d+$/.exec(version.api_identifier) || version.api_identifier === CURRENT_VERSION_ID) {
-                versionMapping[version.release_date] = {
-                    apiKey: version.api_identifier,
-                    name: version.release_date,
-                };
-            }
-        }
-        const versionList = Array.from(Object.values(versionMapping), v => v.name).sort();
-
-        for (let i = 1; i < versionList.length; i++) {
-            versionMapping[versionList[i]].previous = versionMapping[versionList[i - 1]];
-        }
-        const result = Object.values(versionMapping).sort((v1, v2) => {
-            if (v1.name < v2.name) {
-                return -1;
-            } if (v1.name > v2.name) {
-                return 1;
-            }
-            return 0;
-        });
-        return result;
-    }
-
-    async getRecords(versionApiKey) {
-        const records = await request({
-            json: true,
-            method: 'GET',
-            uri: `${this.baseurl}/tumorTypes?version=${versionApiKey}`,
-        });
-        return records;
-    }
-
-    /**
-     * Retrieve records for each version from the oncotree api
-     *
-     */
-    async getAllRecords(versions) {
-        const recordsByCode = {};
-
-        const historicalCodes = (record) => {
-            const previous = [];
-
-            for (const dep of record.deprecates) {
-                previous.push(...historicalCodes(dep));
-            }
-            previous.push(record.sourceId);
-            return previous;
-        };
-
-        for (const version of versions) {
-            logger.info(
-                `loading version ${
-                    version.name
-                } [${
-                    version.apiKey
-                }] (follows: ${
-                    version.previous
-                        ? version.previous.name
-                        : null
-                })`,
-            );
-            let records = await this.getRecords(version.apiKey);
-            records = Array.from(records, (rec) => {
-                const newRec = { ...rec };
-                newRec.code = rec.code.toLowerCase();
-                newRec.history = Array.from(rec.history || [], code => code.toLowerCase());
-
-                if (rec.parent) {
-                    newRec.parent = rec.parent.toLowerCase();
-                }
-                return newRec;
+    for (const r of versionRecords) {
+        if (/^oncotree_\d+_\d+_\d+$/.exec(r.api_identifier)) { // ignoring special release tags
+            versions.push({
+                apiKey: r.api_identifier,
+                name: r.release_date,
+                previous: undefined,
             });
+        }
+    }
 
-            for (const { name, mainType, code } of records) {
-                if (recordsByCode[code] === undefined) {
-                    recordsByCode[code] = {
-                        crossReferenceOf: [],
-                        deprecates: [],
-                        name,
-                        sourceId: code,
-                        sourceIdVersion: version.name,
-                        subclassOf: [],
-                        subsets: [mainType],
-                    };
-                }
+    if (versions.length !== new Set(versions.map((r) => r.name)).size) {
+        throw new Error('Expecting release_date to be unique. Found duplicates');
+    }
+
+    versions.sort((a, b) => a.name.localeCompare(b.name));
+
+    for (let i = 1; i < versions.length; i++) {
+        versions[i].previous = versions[i - 1].name; // no previous for 1st release (i=0)
+    }
+
+    return versions;
+};
+
+/**
+ * Fetch OncoTree records from a given version
+ *
+ * @param {string} version the version apiKey
+ * @param {string} url the base url to use in connecting to oncotreeskipping
+ * @returns {Promise<object[]>} an array of records
+ */
+const getRecords = async (version, url) => {
+    try {
+        const records = await requestWithRetry({
+            json: true,
+            method: 'GET',
+            uri: `${url}/tumorTypes?version=${version}`,
+        });
+        // sort for consistent ordering
+        records.sort((a, b) => (
+            a.level - b.level || a.code.localeCompare(b.code)
+        ));
+
+        return records;
+    } catch (err) {
+        logger.error(`${version} records cannot be retreived`);
+        throw err;
+    }
+};
+
+/**
+ * Fetch, format and compile OncoTree records from all given versions.
+ * Versions must be in historical ascending order.
+ *
+ * returns:
+ * - recordsByVersionAndCode; {<version>:{<code>:{record}},...},...}
+ * - versionsByCode; {<code>: [<version>,...],...}
+ *
+ * @param {object[]} versions an array of version objects
+ * @param {string} url the base url to use in connecting to oncotree
+ * @returns {Promise<object[]>} recordsByVersionAndCode and versionsByCode
+ */
+const getAllRecords = async (versions, url) => {
+    const recordsByVersionAndCode = {};
+    const versionsByCode = {};
+
+    for (const version of versions) {
+        logger.info(
+            `loading version ${version.name} [${version.apiKey}] (follows: ${
+                version.previous
+                    ? version.previous
+                    : null
+            })`,
+        );
+        const records = await getRecords(version.apiKey, url);
+
+        // Adding root term TISSUE to each version
+        if (records.length > 0) {
+            records.push({
+                code: 'TISSUE',
+                externalReferences: [],
+                history: [],
+                name: 'Tissue',
+                parent: '',
+            });
+        }
+
+        // Formatting
+        recordsByVersionAndCode[version.name] = Object.fromEntries(
+            records.map((r) => [r.code.toLowerCase(), {
+                _crossreferencing: r.externalReferences.NCI?.map((x) => x.toLowerCase()) || [],
+                _deprecating: r.history.map((x) => x.toLowerCase()) || [],
+                _subclassing: r.parent.toLowerCase(),
+                displayName: displayOntology({
+                    name: r.name.toLowerCase(),
+                    sourceId: r.code.toLowerCase(),
+                }),
+                name: r.name.toLowerCase(),
+                sourceId: r.code.toLowerCase(),
+                sourceIdVersion: version.name,
+            }]),
+        );
+
+        // Compiling
+        for (const r of records) {
+            const code = r.code.toLowerCase();
+
+            if (!versionsByCode[code]) {
+                versionsByCode[code] = [];
+            }
+            // 1st version sees all its codes added as nodes
+            if (!version.previous) {
+                versionsByCode[code].push(version.name);
+                continue;
+            }
+            // following versions get only its new codes added as nodes
+            if (versionsByCode[code].length === 0) {
+                versionsByCode[code].push(version.name);
+                continue;
             }
 
-            for (const {
-                parent, history, externalReferences, code,
-            } of records) {
-                try {
-                    const record = recordsByCode[code];
-                    const previous = historicalCodes(record);
+            // when the name of a term is changed from a following versions,
+            // that code gets added again as ALIASED nodes (duplicating codes)
+            const lastVersionName = versionsByCode[code].at(-1);
+            const lastName = recordsByVersionAndCode[lastVersionName][code].name;
 
-                    if (parent) {
-                        if (!recordsByCode[parent]) {
-                            logger.error(`Could not find parent code (${parent}) record of ${code})`);
-                        } else {
-                            record.subclassOf.push(recordsByCode[parent]);
-                        }
-                    }
-
-                    for (const [xrefSource, xrefIdList] of Object.entries(externalReferences)) {
-                        for (const sourceId of xrefIdList) {
-                            record.crossReferenceOf.push({ source: xrefSource, sourceId });
-                        }
-                    }
-
-                    if (version.previous) {
-                        for (const previousCode of history) {
-                            if (!previous.includes(previousCode)) {
-                            // link to deprecated version
-                                const deprecated = recordsByCode[previousCode];
-
-                                if (!deprecated) {
-                                    throw new Error(`Cannot deprecate. Previous Code (${previousCode}) not found`);
-                                } if (deprecated.deprecatedBy) {
-                                    throw new Error(`cannot deprecate (${
-                                        code
-                                    }) the same record twice. Currently deprecated by ${
-                                        deprecated.deprecatedBy.sourceId
-                                    } (${
-                                        deprecated.deprecatedBy.sourceIdVersion
-                                    }) and therefore cannot deprecate with ${
-                                        previousCode
-                                    }`);
-                                }
-                                deprecated.deprecatedBy = record;
-                                record.deprecates.push(deprecated);
-                            }
-                        }
-                    }
-                } catch (err) {
-                    logger.error('Failed linking', code);
-                    logger.error(err);
-                }
+            if (r.name.toLowerCase() !== lastName) {
+                versionsByCode[code].push(version.name);
             }
         }
-        return Object.values(recordsByCode);
     }
-}
 
+    return [recordsByVersionAndCode, versionsByCode];
+};
 
 /**
  * Use the oncotree REST API to pull down ontology information and then load it into the GraphKB API
  *
  * @param {object} opt options
+ * @param {object} opt
  * @param {ApiConnection} opt.conn the GraphKB API connection object
- * @param {string} opt.url the base url to use in connecting to oncotree
+ * @param {string} [opt.url=BASE_URL] the base url to use in connecting to oncotree
  */
-const upload = async (opt) => {
-    const { conn } = opt;
-    logger.info('Retrieving the oncotree metadata');
-    const oncotreeApi = new OncotreeAPI(opt.url || ONCOTREE_API);
-
-    const versions = await oncotreeApi.getVersions();
-    const records = await oncotreeApi.getAllRecords(versions);
-
+const upload = async ({ conn, url = BASE_URL }) => {
     const source = await conn.addSource(SOURCE_DEFN);
 
-    let ncitSource;
+    // OncoTree records
+    const allVersions = await getAllVersions(url);
+    const [recordsByVersionAndCode, versionsByCode] = await getAllRecords(allVersions, url);
 
-    try {
-        ncitSource = await conn.getUniqueRecordBy({
-            filters: { name: ncitName },
-            target: 'Source',
-        });
-    } catch (err) {
-        logger.log('warn', 'cannot find ncit source. Will not be able to generate cross-reference links');
-    }
+    // Disease nodes
+    const total = Object.values(versionsByCode).reduce((sum, arr) => sum + arr.length, 0);
+    logger.info(`Uploading ${total} OncoTree Disease records`);
 
-    const dbRecordsByCode = {};
-    const ncitMissingRecords = new Set();
-
-    // upload the results
-    logger.info(`Uploading ${records.length} OncoTree Disease records`);
+    const ridsByCode = {};
     let count = 0;
 
-    for (const record of records) {
-        count++;
-        logger.info(`${count}/${records.length} - ${record.sourceId}`);
+    for (const [code, versions] of Object.entries(versionsByCode)) {
+        ridsByCode[code] = [];
 
-        const body = {
-            source: rid(source),
-            sourceId: record.sourceId,
-            sourceIdVersion: record.sourceIdVersion,
-        };
-        const rec = await conn.addRecord({
-            content: {
-                ...body,
-                displayName: `${record.name} [${record.sourceId.toUpperCase()}]`,
-                name: record.name.toLowerCase(),
-            },
-            existsOk: true,
-            fetchConditions: convertRecordToQueryFilters(body),
-            target: 'Disease',
-        });
-        dbRecordsByCode[record.sourceId] = rec;
+        for (const version of versions) {
+            count++;
+            logger.info(`${count}/${total} - ${code}`);
 
-        for (const xref of record.crossReferenceOf) {
-            if (xref.source === 'NCI' && ncitSource && !ncitMissingRecords.has(xref.sourceId)) {
-                logger.debug(`linking ${rec.sourceId} to NCIt record (${xref.sourceId})`);
-
-                try {
-                    const ncitXref = await conn.getUniqueRecordBy({
-                        filters: {
-                            AND: [
-                                { source: rid(ncitSource) },
-                                { sourceId: xref.sourceId },
-                            ],
-                        },
-                        sort: orderPreferredOntologyTerms,
-                        target: 'Disease',
-                    });
-                    await conn.addRecord({
-                        content: { in: rid(ncitXref), out: rid(rec), source: rid(source) },
-                        existsOk: true,
-                        fetchExisting: false,
-                        target: 'crossReferenceOf',
-                    });
-                } catch (err) {
-                    ncitMissingRecords.add(xref.sourceId);
-                    logger.warn(err);
-                }
-            }
-        }
-    }
-
-    logger.info('Creating \'subclassOf\' & \'deprecatedBy\' links between records');
-    count = 0;
-
-    for (const record of records) {
-        count++;
-        logger.info(`${count}/${records.length} - subclassOf: ${(record.subclassOf || []).length}; deprecates: ${(record.deprecates || []).length}`);
-
-        for (const parentRecord of record.subclassOf || []) {
-            await conn.addRecord({
+            const record = recordsByVersionAndCode[version][code];
+            const body = {
+                name: record.name,
+                source: rid(source),
+                sourceId: record.sourceId,
+            };
+            const rec = await conn.addRecord({
                 content: {
-                    in: rid(dbRecordsByCode[parentRecord.sourceId]),
-                    out: rid(dbRecordsByCode[record.sourceId]),
-                    source: rid(source),
+                    ...body,
+                    displayName: record.displayName,
+                    sourceIdVersion: record.sourceIdVersion,
                 },
-                existsOk: true,
-                fetchExisting: false,
-                target: 'subclassOf',
+                fetchConditions: convertRecordToQueryFilters(body),
+                target: 'Disease',
+                upsert: true,
             });
-        }
 
-        for (const deprecated of record.deprecates || []) {
-            await conn.addRecord({
-                content: {
-                    in: rid(dbRecordsByCode[record.sourceId]),
-                    out: rid(dbRecordsByCode[deprecated.sourceId]),
-                    source: rid(source),
-                },
-                existsOk: true,
-                fetchExisting: false,
-                target: 'deprecatedBy',
-            });
+            // tracking RIDs for edges
+            ridsByCode[code].push(rid(rec));
         }
     }
 
-    if (ncitMissingRecords.size) {
-        logger.warn(`Unable to retrieve ${ncitMissingRecords.size} ncit records for linking`);
-    } else {
-        logger.info(`All ${ncitMissingRecords.size} ncit records has been successfully retreived for linking`);
-    }
+    // Edges
+    await subclassing(conn, {
+        recordsByVersionAndCode,
+        ridsByCode,
+        source,
+        versionsByCode,
+    });
+    await aliasing(conn, {
+        recordsByVersionAndCode,
+        ridsByCode,
+        source,
+        versionsByCode,
+    });
+    await deprecating(conn, {
+        recordsByVersionAndCode,
+        ridsByCode,
+        source,
+        versionsByCode,
+    });
+    await crossreferencing(conn, {
+        recordsByVersionAndCode,
+        ridsByCode,
+        source,
+        versionsByCode,
+    });
+
+    // Groups oncotree terms to all solid/liquid tumors
+    await grouping(conn, { source });
 };
 
 
 module.exports = {
-    OncotreeAPI, SOURCE_DEFN, dependencies: [ncitName], upload,
+    SOURCE_DEFN,
+    dependencies: [ncitName],
+    getAllRecords,
+    getAllVersions,
+    getRecords,
+    upload,
 };
