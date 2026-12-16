@@ -106,6 +106,13 @@ const HARDCODED_VARIANT = new Map([
 const EXCLUSIONS_REGEX = /^(.+?)\s+[{(](excluding[^})]+)[})]$/i;
 const GENE_WITH_ALIAS_REGEX = /^(\S+)\s+\(/;
 
+// RECODING from GRCh37 to GRCh38. Needs to be precomputed and listed here.
+// Real-time recoding also availaible but slow and has its own caveats.
+// Keys from `${r.grch37Isoform} ${r.grch38Isoform} ${r.proteinChange}`
+const RECODED_PROTEIN_CHANGE = new Map([]);
+// Keys from `${r.grch37Isoform} ${r.grch38Isoform} ${r.variant}`
+const RECODED_VARIANT = new Map([]);
+
 
 /**
  * Given  dirpath to the OncoKB input files,
@@ -303,6 +310,25 @@ const getDataAndApplyFixes = (dirpath) => {
                 r._comments += `${msg}\n`;
                 logger.info(msg); // info!
             }
+
+            // RECODING from GRCh37 to GRCh38
+            // when needed, based on precomputed recoding
+            const proteinChangeKey = `${r.grch37Isoform} ${r.grch38Isoform} ${r.proteinChange}`;
+            const variantKey = `${r.grch37Isoform} ${r.grch38Isoform} ${r.variant}`;
+
+            if (RECODED_PROTEIN_CHANGE.has(proteinChangeKey)) {
+                const recoded = RECODED_PROTEIN_CHANGE.get(proteinChangeKey);
+                const msg = `Recoding ${r.proteinChange} to ${recoded}.`;
+                r.proteinChange = recoded;
+                r._comments += `${msg}\n`;
+                logger.warn(msg);
+            }
+            if (RECODED_VARIANT.has(variantKey)) {
+                const recoded = RECODED_VARIANT.get(variantKey);
+                const msg = `Recoding ${r.variant} to ${recoded}.`;
+                r.variant = recoded;
+                r._comments += `${msg}\n`;
+                logger.warn(msg);
             }
 
             // DISEASES
@@ -341,6 +367,8 @@ module.exports = {
     HARDCODED_GENE,
     HARDCODED_PROTEIN_CHANGE,
     HARDCODED_VARIANT,
+    RECODED_PROTEIN_CHANGE,
+    RECODED_VARIANT,
     getDataAndApplyFixes,
     parseAndValidateData,
 };
