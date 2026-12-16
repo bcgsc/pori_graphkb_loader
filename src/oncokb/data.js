@@ -119,15 +119,20 @@ const RECODED_VARIANT = new Map([]);
  * validates content and returns the parsed data.
  *
  * @param {string} dirpath the directory path of the OncoKB input files
+ * @param {boolean} actionableOnly if not uploading OncoKB annotated records
  * @param {object} [specs=SPECS] the OocoKB files specifications
  * @returns {object} data object; { actionable: [{}, ...], annotated: [{}, ...] }
  */
-const parseAndValidateData = (dirpath, specs = SPECS) => {
+const parseAndValidateData = (dirpath, actionableOnly, specs = SPECS) => {
     logger.info('\nSPEC VALIDDATION:');
     const data = {};
     const ajv = new Ajv();
 
     for (const [type, input] of Object.entries(specs)) {
+        if (actionableOnly && type === 'annotated') {
+            data[type] = [];
+            continue;
+        }
         if (!fs.existsSync(path.join(dirpath, input.filename))) {
             throw new Error(`Expected input file (${input.filename}) does not exist in directory ${dirpath}`);
         }
@@ -149,9 +154,6 @@ const parseAndValidateData = (dirpath, specs = SPECS) => {
         }
     }
 
-    // temporarily discarding annotated records
-    data.annotated = [];
-
     return data;
 };
 
@@ -165,14 +167,15 @@ const parseAndValidateData = (dirpath, specs = SPECS) => {
  * - _comments: logging messages
  *
  * @param {string} dirpath the directory path of the OncoKB input files
+ * @param {boolean} actionableOnly if not uploading OncoKB annotated records
  * @returns {object} data object; { actionable: [{}, ...], annotated: [{}, ...] }
  */
-const getDataAndApplyFixes = (dirpath) => {
+const getDataAndApplyFixes = (dirpath, actionableOnly) => {
     logger.info('\n\n** INPUT FILES **');
     logger.info(`Accessing files from ${dirpath}`);
 
     // SPECIFICATIONS
-    const data = parseAndValidateData(dirpath);
+    const data = parseAndValidateData(dirpath, actionableOnly);
 
     // FIXES
     logger.info('\nDATA FIXES:');

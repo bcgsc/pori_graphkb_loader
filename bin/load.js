@@ -116,6 +116,11 @@ Object.keys(FILE_MODULES)
     });
 
 // FILE PARSER - OncoKB
+fileModuleParsers.oncokb.add_argument('--actionableOnly', {
+    action: 'store_true',
+    default: false,
+    help: 'Will only upload actionable records, not the annotated ones',
+});
 fileModuleParsers.oncokb.add_argument('--deleteDeprecated', {
     action: 'store_true',
     default: false,

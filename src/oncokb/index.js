@@ -275,6 +275,7 @@ const processRecord = ({
  *
  * @param {object} opt
  * @param {ApiConnection} opt.conn the GraphKB api connection object
+ * @param {boolean} [opt.actionableOnly=false] if not uploading OncoKB annotated records
  * @param {boolean} [opt.deleteDeprecated=false] if deleting deprecated OncoKB records
  * @param {string} [opt.errorLogPrefix] prefix to use for module specific log files
  * @param {string} opt.filename the directory path of the OncoKB input files
@@ -293,6 +294,7 @@ const uploadFile = async ({ conn, filename: dirpath, ...opt }) => {
 
     // OPTIONS
     const {
+        actionableOnly = false,
         deleteDeprecated,
         errorLogPrefix,
         ignoreCache,
@@ -319,7 +321,7 @@ const uploadFile = async ({ conn, filename: dirpath, ...opt }) => {
     // DATA
     const source = await conn.addSource(SOURCE_DEFN);
     const previous = !ignoreCache ? await fetchPrevious({ conn, source }) : new Map();
-    const data = getDataAndApplyFixes(dirpath);
+    const data = getDataAndApplyFixes(dirpath, actionableOnly);
 
     // ONTOLOGIES, incl. VARIANTS/BIOMARKERS
     const ontologies = await ontologyMappings({
