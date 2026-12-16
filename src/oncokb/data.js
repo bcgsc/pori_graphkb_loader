@@ -162,6 +162,7 @@ const parseAndValidateData = (dirpath, specs = SPECS) => {
  */
 const getDataAndApplyFixes = (dirpath) => {
     logger.info('\n\n** INPUT FILES **');
+    logger.info(`Accessing files from ${dirpath}`);
 
     // SPECIFICATIONS
     const data = parseAndValidateData(dirpath);
@@ -221,7 +222,7 @@ const getDataAndApplyFixes = (dirpath) => {
             // BIOMARKERS
             // Discarded Alu element
             if (/^c\..*alu$/i.test(r.variant)) {
-                const msg = `Discarding variant (${r.variant}): Ambiguous Alu element.`;
+                const msg = `Discarding variant (${r.variant}): Ambiguous Alu element not supported.`;
                 r.variant = null;
                 r._comments += `${msg}\n`;
                 logger.warn(msg);
@@ -297,10 +298,11 @@ const getDataAndApplyFixes = (dirpath) => {
             // (needs to come after the exclusions fixes)
             if (r.variant === 'Pathogenic Variants') {
                 const fix = 'Oncogenic Mutations';
-                // const msg = `Changing variant notation ${r.variant} to ${fix}.`;
+                const msg = `Changing variant notation ${r.variant} to ${fix}.`;
                 r.variant = fix;
-                // r._comments += `${msg}\n`; // temporarily disabling _comments logging for those cases
-                // logger.info(msg); // info!
+                r._comments += `${msg}\n`;
+                logger.info(msg); // info!
+            }
             }
 
             // DISEASES
