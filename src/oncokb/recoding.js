@@ -55,7 +55,7 @@ const CHROMOSOME_ACCESSIONS = new Map([
  * @param {object} [opt]
  * @param {string} [opt.archive] archive subdomain, if any
  * @param {string} [opt.fields] the requested fields
- * @returns {string|undefined}
+ * @returns {Promise<string|undefined>}
  */
 const ensemblVariantRecoder = async (hgvs, ref, opt = {}) => {
     logger.info(`Recoding ${hgvs} to ${ref} with the Ensembl Variant Recoder...`);
@@ -112,7 +112,7 @@ const ensemblVariantRecoder = async (hgvs, ref, opt = {}) => {
  *
  * @param {string} hgvs the variant notation
  * @param {string} ref the target versioned transcript
- * @returns {string|undefined}
+ * @returns {Promise<string|undefined>}}
  */
 const mutalyzerMapper = async (hgvs, ref) => {
     logger.info(`Recoding ${hgvs} to ${ref} with the Mutalizer Mapper...`);
@@ -205,7 +205,7 @@ const needRecoding = (r, ensembl, level = 'transcript') => {
  * @param {object} parsed the parsed variant object at c/e/g/p levels
  * @param {object} ensembl the Ensembl version mappping object for GRCh37/38
  * @param {boolean} [mutalyzer=false] whether to use Mutalyzer for cds recoding
- * @returns {object} the recoded variant object
+ * @returns {Promise<object>}} the recoded variant object
  */
 const recoder = async (r, parsed, ensembl, mutalyzer = false) => {
     const recoded = {
