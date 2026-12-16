@@ -6,8 +6,8 @@ const SPECS = require('./specs.json');
 const { parseFusion } = require('./variants');
 const { logger } = require('../logging');
 
-// FIXES
-const CATALOGUE_VARIANT = new Set([
+// FIXES. SOME ADDRESSED IN KBDEV-1603.
+const CATALOGUE_VARIANT = new Set([ // discarding all that is listed here
     'ar-v567es',
     'egfr-vii',
     'egfr-viii',
@@ -16,12 +16,11 @@ const CATALOGUE_VARIANT = new Set([
     'dnmt3b-dnmt3b7',
 ]);
 const DISCARDED_PROTEIN_CHANGE = new Map([
-    // ['762_823ins {excluding A763_Y764insFQEA}', 'Ambiguous insertion'],
     ['1_2772trunc', 'Positions seems incorrects; will fallback to the variant description instead'],
 ]);
-const DISCARDED_VARIANT = new Map([
-    ['Exon 20 in-frame insertions (excluding A763_Y764insFQEA)', 'Notation not supported'],
-]);
+const DISCARDED_VARIANT = new Map([]);
+
+// FIXES. SOME ADDRESSED IN KBDEV-1603
 const HARDCODED_DISEASE = new Map([
     // There is a special 'all solid tumors (excluding colorectal cancer)' disease node
     // already in GraphKB (KBDEV-1613), so no need to hardcode that one.
@@ -93,8 +92,6 @@ const HARDCODED_PROTEIN_CHANGE = new Map([
     ['T574insTQLPYD', 'T574_575insTQLPYD'],
     ['T599insTT', 'T599_T600insTT'],
     ['T76insTLDT', 'T76_77insTLDT'],
-    // uncertainties on positions
-    ['762_823ins {excluding A763_Y764insFQEA}', '(762_822)_(763_823)ins {excluding A763_Y764insFQEA}'],
     // truncating frameshift:
     ['L1750Afs25', 'L1750Afs*25'],
     ['S318fsX300', 'S318fs*300'],
@@ -105,7 +102,7 @@ const HARDCODED_VARIANT = new Map([
     ['c.651+30ins111', 'c.651+30_651+31ins111'], // range
 ]);
 
-// FIXES REGEX
+// REGEX
 const EXCLUSIONS_REGEX = /^(.+?)\s+[{(](excluding[^})]+)[})]$/i;
 const GENE_WITH_ALIAS_REGEX = /^(\S+)\s+\(/;
 
@@ -286,12 +283,11 @@ const getDataAndApplyFixes = (dirpath) => {
                 logger.warn(msg);
             }
 
-            // Exclusions
+            // Not supporting exclusions on biomarkers
             for (const prop of ['variant', 'proteinChange']) {
                 if (EXCLUSIONS_REGEX.exec(r[prop])) {
-                    const [, category, exclusions] = r[prop].match(EXCLUSIONS_REGEX);
-                    const msg = `Discarded exclusions '${exclusions}' on ${r.setting} ${r.gene} ${r[prop]} (${prop}).`;
-                    r[prop] = category;
+                    const msg = `Not supporting exclusions on ${prop}: '${r[prop]}'.`;
+                    r[prop] = null;
                     r._comments += `${msg}\n`;
                     logger.warn(msg);
                 }
