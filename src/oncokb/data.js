@@ -23,29 +23,23 @@ const DISCARDED_VARIANT = new Map([
     ['Exon 20 in-frame insertions (excluding A763_Y764insFQEA)', 'Notation not supported'],
 ]);
 const HARDCODED_DISEASE = new Map([
-    [
-        'all liquid tumors',
-        'liquid tumor',
-    ],
+    // There is a special 'all solid tumors (excluding colorectal cancer)' disease node
+    // already in GraphKB (KBDEV-1613), so no need to hardcode that one.
     [
         'all solid tumors (excluding bladder cancer)',
-        'all solid tumors', // Needs revision
+        'all solid tumors',
     ],
     [
         'all solid tumors (excluding cholangiocarcinoma, bladder cancer)',
-        'all solid tumors', // Needs revision
-    ],
-    [
-        'all solid tumors (excluding colorectal cancer)',
-        'all solid tumors', // Needs revision
+        'all solid tumors',
     ],
     [
         'diffuse glioma (excluding diffuse astrocytoma, myb- or mybl1-altered, astrocytoma, idh-mutant, glioma, nos, oligodendroglioma, idh-mutant, and 1p/19q-codeleted, diffuse midline glioma, h3 k27-altered)',
-        'diffuse glioma', // Needs revision
+        'diffuse glioma',
     ],
     [
         'esophagogastric cancer',
-        'esophagogastric adenocarcinoma', // Needs revision
+        'esophagogastric adenocarcinoma',
     ],
     [
         'hepatobiliary cancer',
@@ -57,7 +51,7 @@ const HARDCODED_DISEASE = new Map([
     ],
     [
         'non-small cell lung cancer (excluding lung squamous cell carcinoma)',
-        'non-small cell lung cancer', // Needs revision
+        'lung adenocarcinoma',
     ],
     [
         'oligodendroglioma, idh-mutant, and 1p/19q-codeleted',
@@ -65,11 +59,11 @@ const HARDCODED_DISEASE = new Map([
     ],
     [
         'ovarian/fallopian tube cancer',
-        'ovary/fallopian tube', // Need to test from my side
+        'malignant female reproductive system neoplasm',
     ],
     [
         'pediatric-type diffuse high-grade glioma (excluding diffuse hemispheric glioma, h3 g34-mutant, infant-type hemispheric glioma, diffuse pediatric-type high-grade glioma, h3-wildtype and idh-wildtype)',
-        'pediatric-type diffuse high-grade glioma', // From OncoTree 2025_10_03. Needs revision
+        'pediatric-type diffuse high-grade glioma',
     ],
     [
         'primary dlbcl of the central nervous system',
