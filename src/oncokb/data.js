@@ -326,17 +326,6 @@ const getDataAndApplyFixes = (dirpath) => {
         }
     }
 
-    // temporarily discarding records with hardcoded fixes
-    const actionable = [];
-
-    for (const r of data.actionable) {
-        if (r._comments === '') {
-            actionable.push(r);
-        }
-    }
-    logger.warn(`Discarding ${data.actionable.length - actionable.length} actionable records with hardcoded fixes (_comments not empty)`);
-    data.actionable = actionable;
-
     return data;
 };
 
