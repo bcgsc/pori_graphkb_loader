@@ -290,6 +290,12 @@ const uploadFile = async ({ conn, filename: dirpath, ...opt }) => {
                 break;
             }
 
+            if (!record.variant && !record.proteinChange) {
+                logger.warn(`Record without supported biomarker (variant/proteinChange). Skipping record: ${JSON.stringify(record._original)}`);
+                counts.skip++;
+                continue;
+            }
+
             try {
                 const stms = processRecord({ ontologies, record, type });
 
