@@ -331,6 +331,7 @@ const loadRecord = async (conn, moaRecord, moaSource, relevanceTerms) => {
                     { source: { filters: { name: 'oncotree' }, target: 'Source' } },
                 ],
             },
+            sort: orderPreferredOntologyTerms,
             target: 'Disease',
         });
     } else if (moaRecord.oncotree_term & moaRecord.oncotree_term !== 'Any solid tumor') {
@@ -341,6 +342,7 @@ const loadRecord = async (conn, moaRecord, moaSource, relevanceTerms) => {
                     { source: { filters: { name: 'oncotree' }, target: 'Source' } },
                 ],
             },
+            sort: orderPreferredOntologyTerms,
             target: 'Disease',
         });
     } else if (moaRecord.disease) {
