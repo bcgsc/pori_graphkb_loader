@@ -137,7 +137,7 @@ const processAnnotated = ({ content: common, ontologies, record: r }) => {
         const { comments, evidences } = getEvidences({ ontologies, record: r }, true);
         statements.push({
             ...JSON.parse(JSON.stringify(common)),
-            comment: common.comment + comments,
+            comment: `${common.comment} ${comments}`,
             evidence: evidences,
             relevance: oncogenicity,
             subject: common.conditions[0], // the biomarker
@@ -151,7 +151,7 @@ const processAnnotated = ({ content: common, ontologies, record: r }) => {
         const gene = ontologies.genes.get(r.entrezGeneId);
         statements.push({
             ...JSON.parse(JSON.stringify(common)),
-            comment: common.comment + comments,
+            comment: `${common.comment} ${comments}`,
             conditions: [...common.conditions, gene], // gene needed here
             evidence: evidences,
             relevance: mutationEffect,
