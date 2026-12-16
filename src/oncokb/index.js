@@ -38,6 +38,9 @@ const DEFAULT_REVIEW_STATUS = 'not required';
  * If sensitivity|resistance to a therapy; one statement per drug or combination.
  * If diagnostic|prognostic of a disease; one statement.
  *
+ * Supports propagation of similar content to all liquid/solid tumors
+ * at a given level
+ *
  * @param {object} opt
  * @param {object} opt.content the common content already processed
  * @param {object} opt.ontologies the ontology mappings object
@@ -57,10 +60,10 @@ const processActionable = ({
     const relevance = ontologies.relevances.get(relevanceTerm);
 
     if (!disease) {
-        throw new Error(`cancerType ${r._original.cancerType} cannot be mapped to a disease record`);
+        throw new Error(`cancerType ${r.cancerType} (${r._original.cancerType}) cannot be mapped to a disease record`);
     }
     if (!evidenceLevel || !relevance) {
-        throw new Error(`level ${r._original.level} cannot be mapped to an evidenceLevel and/or a relevance record`);
+        throw new Error(`level ${r.level} (${r._original.level}) cannot be mapped to an evidenceLevel and/or a relevance record`);
     }
 
     const { comments, evidences } = getEvidences({ ontologies, record: r });
@@ -82,7 +85,7 @@ const processActionable = ({
             .filter(Boolean);
 
         if (drugs.length === 0) {
-            throw new Error(`${relevanceTerm} records must have at least one parsable drug: ${r._original.drugs} `);
+            throw new Error(`${relevanceTerm} records must have at least one parsable drug: ${r.drugs} (${r._original.drugs})`);
         }
 
         // one statement per drug or combination
@@ -101,14 +104,60 @@ const processActionable = ({
         }
 
         if (statements.length === 0) {
-            throw new Error(`Cannot map any drugs ${r._original.drugs} from ${relevanceTerm} actionable record`);
+            throw new Error(`Cannot map any drugs ${r.drugs} (${r._original.drugs}) from ${relevanceTerm} actionable record`);
         }
     } else if ([terms.diagnostic, terms.prognostic].includes(relevanceTerm)) {
         // diagnostic|prognostic of a disease
         statements.push({ ...content, subject: disease }); // disease already in conditions
     } else {
         // shouldn't happen...
-        throw new Error(`relevance ${relevanceTerm} from level ${r._original.level} is not a supported actionable relevance`);
+        throw new Error(`relevance ${relevanceTerm} from level ${r.level} (${r._original.level}) is not a supported actionable relevance`);
+    }
+
+    // PROPAGATION
+    // When a similar statement can be made for all liquid/solid tumors
+    // at the provided evidence level
+    if (r.solidPropagationLevel && r.solidPropagationLevel !== 'NO') {
+        const cancerType = 'all solid tumors';
+
+        if (r.cancerType !== cancerType) {
+            statements.push(...processActionable({
+                content: {
+                    ...common,
+                    comment: `Propagation to ${cancerType} (${r.solidPropagationLevel}) from ${r.cancerType} (${r.level}) \n${common.comment}`,
+                },
+                ontologies,
+                record: {
+                    ...r,
+                    cancerType,
+                    level: r.solidPropagationLevel,
+                    // important to stop recursive call:
+                    liquidPropagationLevel: 'NO',
+                    solidPropagationLevel: 'NO',
+                },
+            }));
+        }
+    }
+    if (r.liquidPropagationLevel && r.liquidPropagationLevel !== 'NO') {
+        const cancerType = 'all liquid tumors';
+
+        if (r.cancerType !== cancerType) {
+            statements.push(...processActionable({
+                content: {
+                    ...common,
+                    comment: `Propagation to ${cancerType} (${r.liquidPropagationLevel}) from ${r.cancerType} (${r.level}) \n${common.comment}`,
+                },
+                ontologies,
+                record: {
+                    ...r,
+                    cancerType,
+                    level: r.liquidPropagationLevel,
+                    // important to stop recursive call:
+                    liquidPropagationLevel: 'NO',
+                    solidPropagationLevel: 'NO',
+                },
+            }));
+        }
     }
 
     return statements;
@@ -302,7 +351,7 @@ const uploadFile = async ({ conn, filename: dirpath, ...opt }) => {
                 if (stms.size > 0) {
                     stms.forEach((content, sourceId) => statements.set(sourceId, content));
                 } else {
-                    logger.warn(`Skipping record: ${JSON.stringify(record._original)}`);
+                    logger.warn(`Not able to process record into statement content. Skipping record: ${JSON.stringify(record._original)}`);
                     counts.skip++;
                 }
             } catch (err) {

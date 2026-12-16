@@ -254,6 +254,16 @@ const evidenceLevelMapping = async ({ conn, data, source }) => {
     const levels = new Set(
         data.actionable.map((r) => r.level),
     );
+    // adding propagation levels
+    data.actionable
+        .map((r) => r.liquidPropagationLevel)
+        .filter((x) => x !== '' && x !== 'NO')
+        .forEach((x) => levels.add(x));
+    data.actionable
+        .map((r) => r.solidPropagationLevel)
+        .filter((x) => x !== '' && x !== 'NO')
+        .forEach((x) => levels.add(x));
+
     logger.info(`${levels.size} levels referenced in OncoKB`);
 
     // corresponding evidence levels in GraphKB
@@ -591,6 +601,10 @@ const diseaseMapping = async ({ conn, data }) => {
     const cancerTypes = new Set(
         data.actionable.map((r) => r.cancerType),
     );
+    // adding propagation disease terms
+    cancerTypes.add('all liquid tumors');
+    cancerTypes.add('all solid tumors');
+
     logger.info(`${cancerTypes.size} cancer types referenced in OncoKB `);
 
     // mapping OncoKB cancer types to GraphKB therapy RIDs
