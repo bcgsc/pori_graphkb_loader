@@ -281,8 +281,8 @@ const parseFusion = (r, assumptions = true) => {
     if (paired) {
         testAssumptions();
 
-        const right = paired[1].match(`^(.+)-(${gene})$`);
-        const left = paired[1].match(`^(${gene})-(.+)$`);
+        const right = paired[1].match(new RegExp(`^(.+)[–-](${gene})$`));
+        const left = paired[1].match(new RegExp(`^(${gene})[–-](.+)$`));
         const parsed = {
             reference1: right ? right[1] : gene,
             reference2: left ? left[2] : gene,
