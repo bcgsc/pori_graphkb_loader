@@ -299,7 +299,7 @@ const uploadFile = async ({ conn, filename: dirpath, ...opt }) => {
         errorLogPrefix,
         ignoreCache,
         maxRecords,
-        recode,
+        recode = 'no',
     } = opt;
 
     if (!ignoreCache) {
