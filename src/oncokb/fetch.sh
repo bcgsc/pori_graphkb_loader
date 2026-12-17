@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
 BASE_URL='https://www.oncokb.org/api/v1'
 
