@@ -69,13 +69,14 @@ const HARDCODED_DISEASE = new Map([
         'primary diffuse large b-cell lymphoma of the central nervous system',
     ],
 ]);
+// FUSION PARTNERS GENE'S ALIASES/DEPRECATED NAMES
 const HARDCODED_GENE = new Map([
-    ['CHOP', 'DDIT3'],
-    ['MOZ', 'KAT6A'],
-    ['TEL', 'ETV6'],
-    ['TIF2', 'NCOA2'],
-    ['FIG', 'GOPC'], // ...chose GOPC over DEPP1 because the later is not on same chr.
-    ['SIL', 'STIL'], // ...chose STIL over PMEL because the later is not on same chr.
+    ['CHOP', 'DDIT3'], // CHOP in v7.4. DDIT3 in v7.5
+    ['MOZ', 'KAT6A'], // MOZ in v7.4. KAT6A in v7.5
+    ['TEL', 'ETV6'], // TEL in v7.4. ETV6 in v7.5
+    ['TIF2', 'NCOA2'], // TIF2 in v7.4. NCOA2 in v7.5
+    ['FIG', 'GOPC'], // FIG in v7.4. GOPC in v7.5
+    ['SIL', 'PMEL'], // SIL in v7.4. PMEL in v7.5
 ]);
 const HARDCODED_GRCH38ISOFORM = new Map([
     ['ENST00000289153', 'ENST00000674063'],
