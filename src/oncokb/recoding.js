@@ -215,6 +215,13 @@ const recoder = async (r, parsed, ensembl, mutalyzer = false) => {
         p: null,
     };
 
+    if (
+        !ensembl.grch37[r.grch37Isoform]?.id
+        || !ensembl.grch38[r.grch38Isoform]?.id
+    ) {
+        return recoded;
+    }
+
     // cds
     if (parsed.c && needRecoding(r, ensembl)) {
         const cds = stringifyVariant(parsed.c);
