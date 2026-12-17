@@ -151,8 +151,14 @@ const request = async ({
     if (json) {
         defaultHeaders = { Accept: 'application/json', 'Content-Type': 'application/json' };
     }
+
     const resp = await fetch(url, {
-        body: JSON.stringify(body),
+        // eslint-disable-next-line no-nested-ternary
+        body: body instanceof URLSearchParams
+            ? body.toString()
+            : body
+                ? JSON.stringify(body)
+                : undefined,
         headers: { ...defaultHeaders, ...headers },
         method,
     });
@@ -174,13 +180,42 @@ const request = async ({
 /**
  *  Try again for too many requests errors. Helpful for APIs with a rate limit (ex. pubmed)
  */
-const requestWithRetry = async (requestOpt, { waitSeconds = 2, retries = 1, useCache = true } = {}) => {
-    const reqId = stableStringify(requestOpt);
+const requestWithRetry = async (requestOpt, {
+    statusCodes, // Array of integers
+    retries = 1,
+    useCache = true,
+    waitMilliseconds = 2000,
+} = {}) => {
+    // cache id
+    let reqId;
+
+    if (requestOpt && requestOpt.body instanceof URLSearchParams) {
+        reqId = stableStringify({
+            ...requestOpt,
+            body: requestOpt.body.toString(),
+        });
+    } else {
+        reqId = stableStringify(requestOpt);
+    }
 
     if (useCache && REQUESTS_CACHE[reqId]) {
         return REQUESTS_CACHE[reqId];
     }
 
+    // retry on given status codes
+    let codes;
+
+    if (statusCodes) {
+        if (Array.isArray(statusCodes)) {
+            codes = statusCodes;
+        } else {
+            codes = [statusCodes];
+        }
+    } else {
+        codes = [HTTP_STATUS_CODES.TOO_MANY_REQUESTS];
+    }
+
+    // query with retry
     try {
         const result = await request(requestOpt);
 
@@ -189,10 +224,16 @@ const requestWithRetry = async (requestOpt, { waitSeconds = 2, retries = 1, useC
         }
         return result;
     } catch (err) {
-        if (err.statusCode === HTTP_STATUS_CODES.TOO_MANY_REQUESTS && retries > 0) {
-            await sleep(waitSeconds);
-            logger.warn(`TIMEOUT, retrying request ${requestOpt.uri} ${JSON.stringify(requestOpt.qs)}`);
-            return requestWithRetry(requestOpt, { retries: retries - 1, waitSeconds });
+        if (codes.includes(err.statusCode) && retries > 0) {
+            await sleep(waitMilliseconds);
+            logger.warn(`${err.statusCode}, retrying request ${requestOpt.uri} ${JSON.stringify(requestOpt.qs) || ''}`);
+            // eslint-disable-next-line no-return-await
+            return await requestWithRetry(requestOpt, {
+                retries: retries - 1,
+                statusCodes,
+                useCache,
+                waitMilliseconds,
+            });
         }
         throw err;
     }
