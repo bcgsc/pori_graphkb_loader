@@ -174,8 +174,8 @@ rule download_cancerhotspots:
 rule download_oncokb:
     output: directory(f'{DATA_DIR}/oncokb')
     shell: dedent(f'''\
-        mkdir -p {output}
-        cd {output}
+        mkdir -p {{output}}
+        cd {{output}}
         bash {WORKFLOW_DIR}/src/oncokb/fetch.sh
         ''')
 
