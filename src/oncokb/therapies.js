@@ -265,6 +265,10 @@ const therapyMapping = async ({ conn, data, source }) => {
         for (const drug of referenced) {
             // add combinaison to therapies
             if (drug.includes(' + ')) {
+                if (combinations.has(drug.toLowerCase())) {
+                    continue;
+                }
+
                 const combination = await fetchAndLoadTherapyCombination({
                     conn,
                     drug,
